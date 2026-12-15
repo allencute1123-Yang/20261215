@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D 學習小鎮冒險</title>
+  <style>
+    /* 版面重設：讓 3D 畫布滿版顯示，並防止手機瀏覽器滑動干擾操作 */
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #111;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    }
+
+    /* Three.js 3D 渲染畫布 */
+    #town-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 畫面提示文字（電腦版預設在下方中央） */
+    #hint-box {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 15, 25, 0.88);
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 30px;
+      font-size: 18px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      border: 2px solid #ff4da6;
+      box-shadow: 0 4px 15px rgba(255, 77, 166, 0.4);
+      pointer-events: none;
+      transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      z-index: 10;
+      white-space: nowrap;
+    }
+    .hidden {
+      opacity: 0 !important;
+    }
+
+    /* 過關橫幅（畫面上方中央） */
+    #clear-banner {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(135deg, #ff2a85, #7928ca);
+      color: #fff;
+      padding: 14px 32px;
+      border-radius: 16px;
+      font-size: 22px;
+      font-weight: bold;
+      border: 2px solid #ffe600;
+      box-shadow: 0 6px 25px rgba(0, 0, 0, 0.5);
+      z-index: 20;
+      pointer-events: none;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      white-space: nowrap;
+    }
+    #clear-banner.banner-hide {
+      opacity: 0;
+      transform: translate(-50%, -20px);
+    }
+
+    /* 進店轉場黑幕 */
+    #fade-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+      z-index: 30;
+    }
+    #fade-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* 全螢幕 p5.js 遊戲 iframe */
+    #game-frame {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: none;
+      z-index: 40;
+      background: #000;
+    }
+
+    /* 手機觸控按鈕容器（預設隱藏，透過媒體查詢或觸控偵測顯示） */
+    #mobile-controls {
+      display: none;
+    }
+
+    /* 手機版或小螢幕排版調整 */
+    @media (max-width: 900px), (pointer: coarse) {
+      #mobile-controls {
+        display: block;
+      }
+      /* 手機版提示文字改放畫面上方，避免被虛擬按鍵遮住 */
+      #hint-box {
+        bottom: auto;
+        top: 20px;
+        font-size: 16px;
+        padding: 10px 20px;
+      }
+      #clear-banner {
+        top: 72px;
+        font-size: 18px;
+        padding: 10px 22px;
+      }
+    }
+
+    /* 左下角十字方向鍵 */
+    #dpad {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      width: 150px;
+      height: 150px;
+      z-index: 15;
+    }
+    .dpad-btn {
+      position: absolute;
+      width: 48px;
+      height: 48px;
+      background: rgba(255, 255, 255, 0.25);
+      border: 2px solid rgba(255, 255, 255, 0.6);
+      border-radius: 12px;
+      color: #fff;
+      font-size: 20px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+      touch-action: none;
+    }
+    .dpad-btn:active, .dpad-btn.pressed {
+      background: rgba(255, 77, 166, 0.7);
+      transform: scale(0.94);
+    }
+    #btn-up    { top: 0; left: 51px; }
+    #btn-down  { bottom: 0; left: 51px; }
+    #btn-left  { top: 51px; left: 0; }
+    #btn-right { top: 51px; right: 0; }
+
+    /* 右下角圓形「E」互動按鈕 */
+    #btn-action {
+      position: fixed;
+      bottom: 42px;
+      right: 32px;
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: rgba(255, 42, 133, 0.75);
+      border: 3px solid #fff;
+      color: #fff;
+      font-size: 28px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+      z-index: 15;
+      touch-action: none;
+    }
+    #btn-action:active {
+      transform: scale(0.92);
+      background: #ff2a85;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D 小鎮主畫布 -->
+  <canvas id="town-canvas"></canvas>
+
+  <!-- 互動提示文字 -->
+  <div id="hint-box" class="hidden">按 E 開門</div>
+
+  <!-- 闖關完成橫幅 -->
+  <div id="clear-banner" class="banner-hide">闖關完成！得分 0 / 3</div>
+
+  <!-- 手機虛擬控制器 -->
+  <div id="mobile-controls">
+    <div id="dpad">
+      <div class="dpad-btn" id="btn-up">↑</div>
+      <div class="dpad-btn" id="btn-down">↓</div>
+      <div class="dpad-btn" id="btn-left">←</div>
+      <div class="dpad-btn" id="btn-right">→</div>
+    </div>
+    <div id="btn-action">E</div>
+  </div>
+
+  <!-- 黑幕轉場層 -->
+  <div id="fade-overlay"></div>
+
+  <!-- p5.js 電動玩具遊戲視窗 -->
+  <iframe id="game-frame" title="店家關卡挑戰"></iframe>
+
+  <!-- 引入 Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
